@@ -1,104 +1,163 @@
-import { describe, test, expect } from 'vitest';
-import { canBook } from './booking';
+import { describe, expect, it } from "vitest";
+import { checkAvailability, FIXED_BOOKINGS } from "./booking";
 
-const fixture = () => ({
-  now: 540,
-  blocked: false,
-  bookings: [{ start: 600, end: 660 }],
-});
+describe("Room A-101 availability rules and precedence", () => {
+  it("returns invalid_time for non-whole, non-positive durations or end past 24:00", () => {
+    expect(
+      checkAvailability({
+        start: "11:00",
+        durationMinutes: 30.5,
+        roomBlocked: "no",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("invalid_time");
 
-const check = (
-  start: number,
-  end: number,
-  override: Partial<ReturnType<typeof fixture>> = {}
-) => canBook({ ...fixture(), start, end, ...override });
+    expect(
+      checkAvailability({
+        start: "11:00",
+        durationMinutes: 0,
+        roomBlocked: "no",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("invalid_time");
 
-describe('canBook', () => {
-  test('T01 AC4: touching after the booking is allowed', () => {
-    expect(check(660, 720)).toBe(true);
+    expect(
+      checkAvailability({
+        start: "23:30",
+        durationMinutes: 60,
+        roomBlocked: "no",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("invalid_time");
   });
 
-  test('T02 AC1: start equal to now is rejected', () => {
-    expect(check(540, 570)).toBe(false);
+  it("returns past_time when start <= now", () => {
+    const equalNow = checkAvailability({
+      start: "09:00",
+      durationMinutes: 30,
+      roomBlocked: "no",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(equalNow.isAvailable).toBe(false);
+    expect(equalNow.reasonCode).toBe("past_time");
+
+    const beforeNow = checkAvailability({
+      start: "08:45",
+      durationMinutes: 30,
+      roomBlocked: "no",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(beforeNow.reasonCode).toBe("past_time");
   });
 
-  test('T03 AC1: zero duration is rejected', () => {
-    expect(check(720, 720)).toBe(false);
+  it("returns too_long when durationMinutes > 120", () => {
+    const res = checkAvailability({
+      start: "11:00",
+      durationMinutes: 121,
+      roomBlocked: "no",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(res.isAvailable).toBe(false);
+    expect(res.reasonCode).toBe("too_long");
   });
 
-  test('T04 AC1: reversed interval is rejected', () => {
-    expect(check(750, 720)).toBe(false);
+  it("returns room_blocked when roomBlocked === 'yes'", () => {
+    const res = checkAvailability({
+      start: "11:00",
+      durationMinutes: 60,
+      roomBlocked: "yes",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(res.isAvailable).toBe(false);
+    expect(res.reasonCode).toBe("room_blocked");
   });
 
-  test('T05 AC1: end past the end of the day is rejected', () => {
-    expect(check(1380, 1441)).toBe(false);
+  it("enforces priority order when multiple failure conditions hold", () => {
+    // invalid_time beats past_time, too_long, room_blocked, overlap
+    expect(
+      checkAvailability({
+        start: "08:00",
+        durationMinutes: 0,
+        roomBlocked: "yes",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("invalid_time");
+
+    // past_time beats too_long, room_blocked, overlap
+    expect(
+      checkAvailability({
+        start: "09:00",
+        durationMinutes: 180,
+        roomBlocked: "yes",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("past_time");
+
+    // too_long beats room_blocked and overlap
+    expect(
+      checkAvailability({
+        start: "09:30",
+        durationMinutes: 150,
+        roomBlocked: "yes",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("too_long");
+
+    // room_blocked beats overlap
+    expect(
+      checkAvailability({
+        start: "09:30",
+        durationMinutes: 60,
+        roomBlocked: "yes",
+        now: "09:00",
+        bookings: FIXED_BOOKINGS,
+      }).reasonCode
+    ).toBe("room_blocked");
   });
 
-  test('T06 AC2: exactly 120 minutes is allowed', () => {
-    expect(check(720, 840)).toBe(true);
+  it("allows touching boundaries (13:00 + 60 min before 14:00) and rejects true overlaps", () => {
+    const touching = checkAvailability({
+      start: "13:00",
+      durationMinutes: 60,
+      roomBlocked: "no",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(touching.isAvailable).toBe(true);
+    expect(touching.reasonCode).toBe("available");
+
+    const overlapping = checkAvailability({
+      start: "13:30",
+      durationMinutes: 60, // 13:30-14:30 overlaps B2 14:00-15:00
+      roomBlocked: "no",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(overlapping.isAvailable).toBe(false);
+    expect(overlapping.reasonCode).toBe("overlap");
   });
 
-  test('T07 AC2: 121 minutes is rejected', () => {
-    expect(check(720, 841)).toBe(false);
-  });
-
-  test('T08 AC4: touching before the booking is allowed', () => {
-    expect(check(570, 600)).toBe(true);
-  });
-
-  test('T09 AC4: partial overlap is rejected', () => {
-    expect(check(630, 690)).toBe(false);
-  });
-
-  test('T10 AC4: interval containing the booking is rejected', () => {
-    expect(check(570, 690)).toBe(false);
-  });
-
-  test('T11 AC4: interval inside the booking is rejected', () => {
-    expect(check(615, 645)).toBe(false);
-  });
-
-  test('T12 AC4: identical interval is rejected', () => {
-    expect(check(600, 660)).toBe(false);
-  });
-
-  test('T13 AC3: blocked room is rejected', () => {
-    expect(check(660, 720, { blocked: true })).toBe(false);
-  });
-
-  test('T14 AC4: no existing bookings, free interval is allowed', () => {
-    expect(check(630, 690, { bookings: [] })).toBe(true);
-  });
-
-  test('AC5: an Available request leaves the bookings unchanged', () => {
-    const bookings = [{ start: 600, end: 660 }];
-    const before = JSON.stringify(bookings);
-    const result = canBook({ start: 660, end: 720, now: 540, blocked: false, bookings });
-    expect(result).toBe(true);
-    expect(JSON.stringify(bookings)).toBe(before);
-  });
-
-  test('X1 AC1: interval ending exactly at 1440 is allowed', () => {
-    expect(check(1380, 1440)).toBe(true);
-  });
-
-  test('X2 AC4: gap between two bookings, touching both, is allowed', () => {
-    const bookings = [
-      { start: 600, end: 660 },
-      { start: 720, end: 780 },
-    ];
-    expect(check(660, 720, { bookings })).toBe(true);
-  });
-
-  test('BUG-A', () => {
-    const bookings = [{ start: 600, end: 660 }];
-    expect(canBook({ start: 660, end: 720, now: 540, blocked: false, bookings })).toBe(true);
-  });
-
-  test('BUG-B', () => {
-    const bookings = [{ start: 600, end: 660 }];
-    const copy = JSON.stringify(bookings);
-    canBook({ start: 660, end: 720, now: 540, blocked: false, bookings });
-    expect(JSON.stringify(bookings)).toBe(copy);
+  it("returns available when valid and clear, without mutating bookings", () => {
+    const snapshot = FIXED_BOOKINGS.map((b) => ({ ...b }));
+    const res = checkAvailability({
+      start: "11:00",
+      durationMinutes: 120, // 11:00-13:00
+      roomBlocked: "no",
+      now: "09:00",
+      bookings: FIXED_BOOKINGS,
+    });
+    expect(res.isAvailable).toBe(true);
+    expect(res.reasonCode).toBe("available");
+    expect(FIXED_BOOKINGS).toEqual(snapshot);
   });
 });

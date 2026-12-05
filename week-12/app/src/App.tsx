@@ -1,81 +1,131 @@
-import { useState } from 'react';
-import { canBook } from './booking';
+import { useMemo, useState } from "react";
+import {
+  checkAvailability,
+  DEFAULT_NOW,
+  DEFAULT_ROOM_BLOCKED,
+  FIXED_BOOKINGS,
+  ROOM_NAME,
+} from "./booking";
+import { formatMinutesToHhMm, type RoomBlockedFlag } from "./validation";
 
-type Interval = { start: number; end: number };
-type Room = { id: string; name: string; blocked: boolean; bookings: Interval[] };
+export function App() {
+  const [start, setStart] = useState("11:00");
+  const [durationInput, setDurationInput] = useState("60");
+  const [roomBlocked, setRoomBlocked] = useState<RoomBlockedFlag>(DEFAULT_ROOM_BLOCKED);
+  const [now, setNow] = useState(DEFAULT_NOW);
 
-const ROOMS: Room[] = [
-  { id: 'a101', name: 'Room A-101', blocked: false, bookings: [{ start: 600, end: 660 }] },
-  { id: 'b204', name: 'Room B-204', blocked: false, bookings: [] },
-];
+  const durationMinutes = Number(durationInput);
 
-const toMinutes = (value: string) => {
-  const [h, m] = value.split(':').map(Number);
-  return h * 60 + m;
-};
-const fmt = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-
-export default function App() {
-  const [roomId, setRoomId] = useState('a101');
-  const [now, setNow] = useState('09:00');
-  const [blocked, setBlocked] = useState(false);
-  const [start, setStart] = useState('11:00');
-  const [end, setEnd] = useState('12:00');
-  const [endOfDay, setEndOfDay] = useState(false);
-  const [result, setResult] = useState<boolean | null>(null);
-  const [error, setError] = useState('');
-
-  const room = ROOMS.find(r => r.id === roomId)!;
-
-  function check() {
-    setResult(null);
-    if (!start || !now || (!end && !endOfDay)) {
-      setError('Fill in the current time, the start and the end.');
-      return;
-    }
-    const s = toMinutes(start);
-    const e = endOfDay ? 1440 : toMinutes(end);
-    const n = toMinutes(now);
-    if (!(s < e)) {
-      setError('The end time must be after the start time.');
-    } else {
-      setError('');
-    }
-
-    // Вызываем извлеченную функцию canBook вместо встроенной логики
-    const ok = canBook({
-      start: s,
-      end: e,
-      now: n,
-      blocked,
-      bookings: room.bookings,
-    });
-
-    setResult(ok);
-  }
+  const evaluation = useMemo(
+    () =>
+      checkAvailability({
+        start,
+        durationMinutes,
+        roomBlocked,
+        now,
+        bookings: FIXED_BOOKINGS,
+      }),
+    [start, durationMinutes, roomBlocked, now]
+  );
 
   return (
-    <main className="page">
-      <h1>Smart Campus Room Availability</h1>
-      <div className="row">
-        <label>Room
-          <select value={roomId} onChange={e => setRoomId(e.target.value)}>
-            {ROOMS.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
+    <main className="mx-auto w-full max-w-3xl px-4 py-6 text-slate-900">
+      <header className="mb-6 border-b border-slate-200 pb-4">
+        <h1 className="text-xl font-semibold sm:text-2xl">{ROOM_NAME} Availability</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Fixed bookings:{" "}
+          {FIXED_BOOKINGS.map((slot) => slot.label).join(", ")}
+        </p>
+      </header>
+
+      <section
+        aria-label="Availability inputs"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+      >
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          <span>Start Time (HH:MM)</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={start}
+            onChange={(e) => setStart(e.target.value)}
+            placeholder="09:30"
+            className="rounded border border-slate-300 px-3 py-2 text-base"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          <span>Duration (whole minutes)</span>
+          <input
+            type="number"
+            step={1}
+            value={durationInput}
+            onChange={(e) => setDurationInput(e.target.value)}
+            className="rounded border border-slate-300 px-3 py-2 text-base"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          <span>Current Time Now (HH:MM)</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={now}
+            onChange={(e) => setNow(e.target.value)}
+            className="rounded border border-slate-300 px-3 py-2 text-base"
+          />
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          <span>Room Blocked</span>
+          <select
+            value={roomBlocked}
+            onChange={(e) => setRoomBlocked(e.target.value as RoomBlockedFlag)}
+            className="rounded border border-slate-300 bg-white px-3 py-2 text-base"
+          >
+            <option value="no">no</option>
+            <option value="yes">yes</option>
           </select>
         </label>
-        <label>Current time<input type="time" value={now} onChange={e => setNow(e.target.value)} /></label>
-        <label>Start<input type="time" value={start} onChange={e => setStart(e.target.value)} /></label>
-        <label>End<input type="time" value={end} disabled={endOfDay} onChange={e => setEnd(e.target.value)} /></label>
-        <label className="inline"><input type="checkbox" checked={endOfDay} onChange={e => setEndOfDay(e.target.checked)} /> Ends at 24:00</label>
-        <label className="inline"><input type="checkbox" checked={blocked} onChange={e => setBlocked(e.target.checked)} /> Room blocked</label>
-      </div>
-      <button onClick={check}>Check availability</button>
-      {error && <p className="error">{error}</p>}
-      {result !== null && (
-        <p className={`result ${result ? 'available' : 'unavailable'}`}>{result ? 'Available' : 'Unavailable'}</p>
-      )}
-      <h2>Existing bookings</h2>
-      <ul>{room.bookings.length ? room.bookings.map((b, i) => <li key={i}>{fmt(b.start)}–{fmt(b.end)}</li>) : <li>none</li>}</ul>
+      </section>
+
+      <section
+        aria-live="polite"
+        className={`mt-6 rounded-lg border p-4 ${
+          evaluation.isAvailable
+            ? "border-emerald-600 bg-emerald-50 text-emerald-950"
+            : "border-rose-600 bg-rose-50 text-rose-950"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold uppercase tracking-wide">
+            isAvailable: {String(evaluation.isAvailable)}
+          </span>
+          <span className="rounded bg-white/80 px-2.5 py-0.5 font-mono text-xs font-medium">
+            reasonCode: {evaluation.reasonCode}
+          </span>
+        </div>
+        <p className="mt-2 text-sm sm:text-base">{evaluation.message}</p>
+      </section>
+
+      <section aria-label="Fixed bookings" className="mt-6">
+        <h2 className="text-base font-semibold">Fixed Bookings (Read-Only)</h2>
+        <ul className="mt-2 divide-y divide-slate-200 rounded-lg border border-slate-200">
+          {FIXED_BOOKINGS.map((b) => (
+            <li
+              key={b.id}
+              className="flex flex-col justify-between gap-1 px-4 py-2.5 text-sm sm:flex-row sm:items-center"
+            >
+              <span className="font-medium">{b.id}</span>
+              <span className="font-mono text-slate-700">
+                {formatMinutesToHhMm(b.start)}-{formatMinutesToHhMm(b.end)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
     </main>
   );
 }
+
+export default App;
