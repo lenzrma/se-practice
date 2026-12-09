@@ -61,7 +61,7 @@ export function checkAvailability(input: AvailabilityInput): AvailabilityOutput 
     return {
       isAvailable: false,
       reasonCode: "too_long",
-      message: `Duration (${durationMinutes} min) exceeds the maximum allowed ${MAX_DURATION_MINUTES} minutes.`,
+      message: `Entered duration (${durationMinutes} min) exceeds the ${MAX_DURATION_MINUTES}-minute limit; reduce the booking to ${MAX_DURATION_MINUTES} minutes or less, or split it into shorter slots.`,
     };
   }
 
