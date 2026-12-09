@@ -33,5 +33,5 @@ and the reflection are my own judgement, written by me:** yes
 **Anything I accepted from the AI without fully understanding it:**
 None — all Python modules, Google Sheets formulas, and test cases were inspected and executed.
 
-Signed: <YOUR_NAME>
+Signed: Ashimkhan Kuralay
 Date: 2026-12-10
