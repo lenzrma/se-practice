@@ -160,4 +160,27 @@ describe("Room A-101 availability rules and precedence", () => {
     expect(res.reasonCode).toBe("available");
     expect(FIXED_BOOKINGS).toEqual(snapshot);
   });
+
+  it("regression (C3): returns too_long with clear message naming 120, 121, and next step while keeping C1-C7 decisions", () => {
+    const snapshot = FIXED_BOOKINGS.map((b) => ({ ...b }));
+
+    const c1 = checkAvailability({ start: "11:30", durationMinutes: 0, roomBlocked: "no", now: "09:00", bookings: FIXED_BOOKINGS });
+    const c2 = checkAvailability({ start: "11:30", durationMinutes: 120, roomBlocked: "no", now: "09:00", bookings: FIXED_BOOKINGS });
+    const c3 = checkAvailability({ start: "11:30", durationMinutes: 121, roomBlocked: "no", now: "09:00", bookings: FIXED_BOOKINGS });
+    const c4 = checkAvailability({ start: "10:30", durationMinutes: 60, roomBlocked: "no", now: "09:00", bookings: FIXED_BOOKINGS });
+    const c5 = checkAvailability({ start: "11:30", durationMinutes: 60, roomBlocked: "yes", now: "09:00", bookings: FIXED_BOOKINGS });
+    const c6 = checkAvailability({ start: "13:00", durationMinutes: 60, roomBlocked: "no", now: "09:00", bookings: FIXED_BOOKINGS });
+
+    expect(c1.reasonCode).toBe("invalid_time");
+    expect(c2.reasonCode).toBe("available");
+    expect(c3.reasonCode).toBe("too_long");
+    expect(c3.isAvailable).toBe(false);
+    expect(c3.message).toContain("120");
+    expect(c3.message).toContain("121");
+    expect(c3.message.toLowerCase()).toMatch(/reduce|split/);
+    expect(c4.reasonCode).toBe("overlap");
+    expect(c5.reasonCode).toBe("room_blocked");
+    expect(c6.reasonCode).toBe("available");
+    expect(FIXED_BOOKINGS).toEqual(snapshot);
+  });
 });
