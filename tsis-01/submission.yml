@@ -1,0 +1,51 @@
+schema: 1
+assignment: "tsis-01"
+
+student:
+  name: "Kuralay Ashimkhan"
+  student_id: "24B030990"
+  group: "Software Engineering (Monday, 16:00-19:00)"
+  github: "lenzrma"
+
+assistant:
+  tool: "Gemini"
+  model: "not displayed"
+
+site:
+  url: "https://kuralay-portfolio.infinityfreeapp.com"
+  final_commit: "b3f3742"
+  release_tag: "tsis-01-release"
+  launch_date: "2026-12-10"
+  languages: [kk, ru, en]
+  authentication: "none"
+
+counts:
+  functional_requirements: 8
+  nonfunctional_requirements: 7
+  user_stories: 6
+  acceptance_criteria: 6
+  tests: 12
+  tests_passed: 11
+  exchanges: 6
+
+checker:
+  pass: 26
+  fail: 0
+  error: 0
+  commit: "b3f3742"
+  known_fails: []
+
+review_findings:
+  - "NFR-07: Isolated trilingual UI texts in site/lang/{kk,ru,en}.js instead of duplicating HTML or using fetch() JSON (avoids file:// CORS) - accepted"
+  - "NFR-04 / site/index.html: Removed arbitrary skill percentages and placeholder labels so all portfolio claims remain truthful - accepted"
+  - "T-09 / site/assets/me.jpg: Re-exported portrait from HEIF to true JPEG (371.92 KB) to fix InfinityFree 403/404 over HTTPS - corrected"
+  - "W3C / site/index.html: Kept 6 dynamically populated <h3> headings empty in raw HTML (0 errors, 6 warnings in W3C) - rejected"
+
+honesty:
+  free_plans_only: yes
+  content_truthful: yes
+  no_private_data_published: yes
+  permissions_obtained: yes
+  translations_reviewed: yes
+  runs_unedited: yes
+  ai_usage_disclosed: yes
