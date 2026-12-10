@@ -1,0 +1,30 @@
+flowchart TB
+    subgraph Browser["Client Browser (Static Delivery over HTTPS)"]
+        HTML["index.html\nSemantic HTML5 Shell & ARIA Tabs"]
+        CSS["styles.css\nResponsive Grid & 2000s Dark-Violet Theme"]
+        JS["app.js\nTab Router, i18n Engine, Validator, Web Audio"]
+        LS[("localStorage & URL Hash\nSaved Language + Active Tab")]
+    end
+
+    subgraph I18N["Separated Translation Modules (lang/)"]
+        KK["lang/kk.js\nKazakh (UTF-8)"]
+        RU["lang/ru.js\nRussian (UTF-8)"]
+        EN["lang/en.js\nEnglish (UTF-8)"]
+    end
+
+    subgraph Assets["Media Assets (assets/)"]
+        Banner["banner-castle.jpg"]
+        Angel["welcome-angel.png"]
+        Photos["avatar.jpg, piano-1.jpg, piano-2.jpg\nmedivoria-1.jpg, medivoria-2.jpg"]
+    end
+
+    Fonts["Google Fonts CDN\nCinzel, Playfair Display,\nCormorant Garamond, Noto Serif"]
+
+    HTML --> CSS
+    HTML --> JS
+    HTML --> Assets
+    CSS --> Fonts
+    JS --> KK
+    JS --> RU
+    JS --> EN
+    JS <--> LS

@@ -1,0 +1,35 @@
+sequenceDiagram
+    autonumber
+    actor Visitor
+    participant UI as index.html & styles.css
+    participant App as app.js
+    participant Lang as lang/{kk,ru,en}.js
+    participant Storage as localStorage & URL Hash
+
+    Visitor->>UI: Opens portfolio URL (desktop or mobile)
+    UI->>App: DOMContentLoaded
+    App->>Storage: Read ?lang= / localStorage & window.location.hash
+    Storage-->>App: Initial lang ("en") & tab ("home")
+    App->>Lang: Lookup SITE_TRANSLATIONS[lang]
+    Lang-->>App: Localized strings & metadata
+    App->>UI: Set <html lang="en">, render text & active tab
+
+    Visitor->>UI: Clicks tab (e.g., "My Works" -> #works)
+    UI->>App: setTab("works")
+    App->>Storage: history.replaceState("#works")
+    App->>UI: Show #panel-works, hide other panels
+
+    Visitor->>UI: Clicks language button ("ҚАЗ")
+    UI->>App: setLanguage("kk")
+    App->>Storage: Save "kk" to localStorage
+    App->>Lang: Lookup SITE_TRANSLATIONS["kk"]
+    Lang-->>App: Kazakh strings & metadata
+    App->>UI: Update <html lang="kk"> & all DOM text (stays on #works)
+
+    Visitor->>UI: Submits Contact form
+    UI->>App: handleFormSubmit(event)
+    alt Invalid name, email, or message < 10 chars
+        App->>UI: Display localized inline error in current language
+    else Valid input
+        App->>UI: Display localized confirmation & reset form
+    end
